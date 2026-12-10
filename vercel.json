@@ -1,0 +1,14 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "b2s-b2b-matching-2026.vercel.app"
+        }
+      ],
+      "destination": "/lich-b2b/index.html"
+    }
+  ]
+}

@@ -218,7 +218,7 @@ const CFG = {
   RELOAD_MIN: +(Q.get('taitai') || 180),
 };
 const CACHE_KEY = 'hasi_led_b2b_v2_' + CFG.EVENT_ID;
-const LIVE = Q.get('demo') !== '1' && (!!CFG.SOURCE || Q.get('live') === '1' || /(^|\.)hasi\.org\.vn$/.test(location.hostname));
+const LIVE = Q.get('demo') !== '1' && (!!CFG.SOURCE || Q.get('live') === '1' || location.hostname === 'hasi.org.vn');
 const TZ = 'Asia/Ho_Chi_Minh';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
