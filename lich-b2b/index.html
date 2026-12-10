@@ -171,6 +171,14 @@ body{font-family:"Be Vietnam Pro",system-ui,"Segoe UI",Arial,sans-serif;color:va
 .fchip .fn{overflow:visible}
 .fchip span{min-width:56px !important;height:40px !important;font-size:20px !important}
 .vhead h2{font-size:28px !important}.vhead .sub{font-size:19px !important}
+
+.chip{cursor:pointer;transition:transform .15s}
+.chip:hover{transform:translateY(-2px)}
+.chip.sel{background:var(--navy) !important;color:#fff !important;border-color:var(--navy) !important;box-shadow:0 4px 14px rgba(13,47,122,.35)}
+.tag.pick{background:linear-gradient(90deg,var(--navy),var(--navy2))}
+.back{margin-left:auto;font:inherit;font-size:18px;font-weight:800;color:#fff;background:var(--orange);border:0;border-radius:999px;padding:8px 20px;cursor:pointer;box-shadow:0 4px 12px rgba(239,90,31,.3)}
+.back.big{margin:18px 0 0;font-size:22px;padding:12px 28px}
+.vhead .back{order:3}.vhead .pg{order:4;margin-left:16px}
 </style>
 </head>
 <body>
@@ -196,8 +204,6 @@ body{font-family:"Be Vietnam Pro",system-ui,"Segoe UI",Arial,sans-serif;color:va
     <div class="foot" id="foot"></div>
   </div>
 </div>
-<div id="adm"></div>
-<div id="help">← → chuyển màn · Cách: tạm dừng · F: toàn màn hình · M: bật/tắt bảng tổng quan</div>
 
 <script>
 (function(){
@@ -231,7 +237,8 @@ function shortName(n){
              .replace(/\s*(co\.?,?\s*ltd\.?,?|company limited|ltd\.?|jsc)\s*$/i,'').trim();
   return s.length >= 3 ? s : n;
 }
-const STATE = { live:null, eventDate:PLAN.date, fakeStart:null, views:[], vi:0, paused:false, lastOk:null, fails:0, viewTimer:0 };
+const STATE = { live:null, eventDate:PLAN.date, fakeStart:null, views:[], vi:0, paused:false, lastOk:null, fails:0, viewTimer:0, pick:null, pickAt:0 };
+const PICK_SEC = 120; // tự quay về lượt hiện tại sau 2 phút không thao tác
 function vnNow(){
   if(STATE.fakeStart) return {date:STATE.eventDate, sec: STATE.fakeStart.sec + (Date.now()-STATE.fakeStart.real)/1000};
   const p = new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
@@ -334,6 +341,7 @@ function buildViews(S, F){
     const pages = Math.ceil(l.length/CFG.FREE_PER_PAGE);
     for(let p=0;p<pages;p++) v.push({type:'free', slot:s, items:l.slice(p*CFG.FREE_PER_PAGE,(p+1)*CFG.FREE_PER_PAGE), page:p+1, pages, total:l.length});
   };
+  if(STATE.pick){ addCards(STATE.pick, 'Lịch khung giờ'); addFree(STATE.pick); return v; }
   if(F.state==='after'){ v.push({type:'msg', h:'Phiên kết nối đã kết thúc', p:'Cảm ơn quý doanh nghiệp đã tham gia hội nghị'}); }
   else if(F.state==='now'){ addCards(F.slot.s,'Lượt gặp hiện tại'); if(F.next){ addCards(F.next.s,'Lượt tiếp theo'); addFree(F.next.s); } }
   else { addCards(F.slot.s, F.state==='break' ? 'Sau giờ nghỉ – lượt đầu tiên' : 'Lượt gặp đầu tiên'); addFree(F.slot.s); }
@@ -346,17 +354,17 @@ function buildViews(S, F){
 }
 function renderView(v, S, F){
   const pg = v.pages>1 ? `<span class="pg">Trang ${v.page}/${v.pages}</span>` : '';
-  if(v.type==='msg') return `<div class="bigmsg"><div class="h">${esc(v.h)}</div><div class="p">${esc(v.p)}</div></div>`;
+  if(v.type==='msg') return `<div class="bigmsg"><div class="h">${esc(v.h)}</div><div class="p">${esc(v.p)}</div>${STATE.pick?'<button class="back big" data-back="1">⟲ Về lượt hiện tại</button>':''}</div>`;
   if(v.type==='cards'){
     const cards = v.items.map(m => { const b = S.byId[m.buyerId];
       return `<div class="card k-${m.kind}"><div class="no"><small>${/^\d+$/.test(b.no)?'BÀN':(b.no==='VIP'?'KHU':'MÃ')}</small>${esc(badge(b.no))}</div><div class="txt"><div class="b">${esc(bname(b))}</div>
         <div class="s"><b>gặp</b> ${esc(shortName(m.supplierName))}${KL[m.kind]?` <span class="pill">${KL[m.kind]}</span>`:''}</div></div></div>`; });
     while(cards.length < CFG.CARDS_PER_PAGE) cards.push('<div class="card empty"></div>');
-    return `<div class="vhead"><h2>${esc(v.title)}: ${v.slot} – ${toHM(toMin(v.slot)+15)}</h2><span class="sub">${v.total} cuộc gặp · buyer ngồi tại bàn, nhà cung ứng đến bàn</span>${pg}</div><div class="grid">${cards.join('')}</div>`;
+    return `<div class="vhead"><h2>${esc(v.title)}: ${v.slot} – ${toHM(toMin(v.slot)+15)}</h2>${STATE.pick?'<button class="back" data-back="1">⟲ Về lượt hiện tại</button>':''}<span class="sub">${v.total} cuộc gặp · buyer ngồi tại bàn, nhà cung ứng đến bàn</span>${pg}</div><div class="grid">${cards.join('')}</div>`;
   }
   if(v.type==='free'){
     const chips = v.items.map(b => `<div class="fchip"><span>${esc(badge(b.no))}</span><div class="fn">${esc(bname(b))}</div></div>`).join('');
-    return `<div class="vhead"><h2 class="g">Khung trống nhận đặt thêm: ${v.slot} – ${toHM(toMin(v.slot)+15)}</h2><span class="sub">${v.total} bàn buyer còn trống · nhà cung ứng liên hệ bàn hỗ trợ của BTC để đăng ký gặp 1–1</span>${pg}</div><div class="fgrid">${chips}</div>`;
+    return `<div class="vhead"><h2 class="g">Khung trống nhận đặt thêm: ${v.slot} – ${toHM(toMin(v.slot)+15)}</h2>${STATE.pick?'<button class="back" data-back="1">⟲ Về lượt hiện tại</button>':''}<span class="sub">${v.total} bàn buyer còn trống · nhà cung ứng liên hệ bàn hỗ trợ của BTC để đăng ký gặp 1–1</span>${pg}</div><div class="fgrid">${chips}</div>`;
   }
   const curS = F.state==='now' ? F.slot.s : null;
   let h = `<div class="hd first">Buyer</div>` + v.cols.map(s => `<div class="hd ${s===curS?'cur':''} ${PLAN.noon.includes(s)?'noon':''}">${s}</div>`).join('');
@@ -378,7 +386,7 @@ function renderStatic(){
   STATE.S = S; STATE.F = F;
   const curS = F.state==='now' ? F.slot.s : null, nextS = F.next ? F.next.s : null;
   const chip = s => { const past = isEventDay ? (toMin(s)+15)*60 <= now.sec : !isBefore; const n = S.meet.filter(m => m.slot===s).length;
-    return `<div class="chip ${PLAN.noon.includes(s)?'noonc':''} ${s===curS?'cur':past?'past':s===nextS?'next':''}">${s}<span class="n">${n||''}</span></div>`; };
+    return `<div class="chip ${PLAN.noon.includes(s)?'noonc':''} ${s===curS?'cur':past?'past':s===nextS?'next':''} ${s===STATE.pick?'sel':''}" data-s="${s}" title="Xem lịch ${s}">${s}<span class="n">${n||''}</span></div>`; };
   $('timeline').innerHTML = `<span class="sess">SÁNG</span>${PLAN.am.map(chip).join('')}<span class="sess sm">TRƯA</span>${PLAN.noon.map(chip).join('')}<span class="sess">CHIỀU</span>${PLAN.pm.map(chip).join('')}`;
   const cnt = k => S.meet.filter(m => m.kind===k).length;
   const freeLeft = S.slots.filter(s => !isEventDay || toMin(s)*60 > now.sec).reduce((a,s) => a + S.buyers.filter(b => S.isFree(b.id,s)).length, 0);
@@ -405,6 +413,15 @@ function fitText(root){
     while(el.scrollHeight > el.clientHeight + 1 && f > 0.6 && i < 40){ f -= 0.03; el.style.setProperty('--f', f.toFixed(2)); i++; }
   });
 }
+function setPick(s){
+  const F = STATE.F; const live = F && F.slot ? F.slot.s : null;
+  STATE.pick = (s && s !== live) ? s : null; STATE.pickAt = Date.now(); STATE.vi = 0; STATE.views = [];
+  renderStatic(); STATE.viewTimer = -1; tick();
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('.chip[data-s]'); if(c){ setPick(c.dataset.s === STATE.pick ? null : c.dataset.s); return; }
+  if(e.target.closest('[data-back]')) setPick(null);
+});
 function nextView(d=1){ if(!STATE.views.length) return; STATE.vi = (STATE.vi + d + STATE.views.length) % STATE.views.length; STATE.viewTimer = 0; showView(true); }
 function tick(){
   const now = vnNow(); const h = Math.floor(now.sec/3600)%24, m = Math.floor(now.sec/60)%60, s = Math.floor(now.sec)%60;
@@ -415,7 +432,14 @@ function tick(){
     if(F.state==='now'){ tag.className='tag'; tt.textContent='ĐANG DIỄN RA'; }
     else if(F.state==='after'){ tag.className='tag end'; tt.textContent='ĐÃ KẾT THÚC'; }
     else { tag.className='tag calm'; tt.textContent = F.state==='break' ? 'NGHỈ GIỮA PHIÊN' : 'SẮP BẮT ĐẦU'; }
-    if(F.slot){
+    if(STATE.pick){
+      const left = Math.max(0, Math.ceil(PICK_SEC - (Date.now()-STATE.pickAt)/1000));
+      tag.className='tag pick'; tt.textContent='ĐANG XEM KHUNG ĐÃ CHỌN';
+      $('slotTime').innerHTML = `${STATE.pick} – ${toHM(toMin(STATE.pick)+15)}<small>${F.slot && F.state==='now' ? 'Lượt hiện tại: '+F.slot.s : ''}</small>`;
+      $('cntLab').textContent = 'Tự quay về lượt hiện tại sau'; $('cnt').textContent = `${pad2(Math.floor(left/60))}:${pad2(left%60)}`;
+      $('barFill').style.width = (100*(1-left/PICK_SEC)).toFixed(1)+'%';
+      if(left <= 0) setPick(null);
+    } else if(F.slot){
       $('slotTime').innerHTML = `${F.slot.s} – ${toHM(toMin(F.slot.s)+15)}<small>${F.state==='now' && F.next ? 'Tiếp theo: '+F.next.s : ''}</small>`;
       const isEventDay = now.date === STATE.eventDate;
       const remain = isEventDay ? (F.state==='now' ? F.slot.b - now.sec : F.slot.a - now.sec) : null;
@@ -448,6 +472,9 @@ function fit(){ const s = Math.min(innerWidth/1920, innerHeight/1080), st = $('s
 addEventListener('resize', fit); fit();
 addEventListener('keydown', e => {
   if(e.key==='ArrowRight') nextView(1); else if(e.key==='ArrowLeft') nextView(-1);
+  else if(e.key==='ArrowDown' || e.key==='ArrowUp'){ const sl = [...PLAN.am, ...PLAN.noon, ...PLAN.pm]; const base = STATE.pick || (STATE.F && STATE.F.slot ? STATE.F.slot.s : sl[0]);
+    const i = Math.max(0, Math.min(sl.length-1, sl.indexOf(base) + (e.key==='ArrowDown' ? 1 : -1))); setPick(sl[i]); e.preventDefault(); }
+  else if(e.key==='Escape') setPick(null);
   else if(e.key===' '){ STATE.paused = !STATE.paused; e.preventDefault(); }
   else if(e.key==='m'||e.key==='M'){ CFG.SHOW_MATRIX = !CFG.SHOW_MATRIX; renderStatic(); }
   else if(e.key==='f'||e.key==='F'){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}); }
