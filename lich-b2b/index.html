@@ -393,10 +393,10 @@ function renderView(v, S, F){
   }
   if(v.type==='free'){
     const chips = v.items.map(b => `<div class="fchip"><span>${badgeT(b.no)}</span>${esc(shortName(b.name))}</div>`).join('');
-    return `<div class="vhead"><h2 class="g">Bên mua còn nhận lịch gặp: ${v.slot} – ${toHM(toMin(v.slot)+15)}</h2><span class="sub">${v.total} bên mua còn trống lịch · Nhà cung ứng vui lòng liên hệ Ban Tổ chức để đăng ký</span>${pg}</div><div class="fgrid">${chips}</div>`;
+    return `<div class="vhead"><h2 class="g">Buyer còn nhận lịch gặp: ${v.slot} – ${toHM(toMin(v.slot)+15)}</h2><span class="sub">${v.total} Buyer còn trống lịch · Supplier vui lòng liên hệ Ban Tổ chức để đăng ký</span>${pg}</div><div class="fgrid">${chips}</div>`;
   }
   const curS = STATE.pick || (F.state==='now' ? F.slot.s : null);
-  let h = `<div class="hd first">Bên mua</div>` + v.cols.map(s => `<div class="hd ${s===curS?'cur':''} ${PLAN.noon.includes(s)?'noon':''}">${s}</div>`).join('');
+  let h = `<div class="hd first">Buyer</div>` + v.cols.map(s => `<div class="hd ${s===curS?'cur':''} ${PLAN.noon.includes(s)?'noon':''}">${s}</div>`).join('');
   v.rows.forEach(b => {
     const nm = v.cols.filter(s => S.cells[b.id+'|'+s] || S.away(b.id,s)).length;
     h += `<div class="bn"><em>${badgeT(b.no)}</em><span>${esc(shortName(b.name))}</span><small>${nm}</small></div>`;
@@ -408,7 +408,7 @@ function renderView(v, S, F){
   });
   for(let i=v.rows.length;i<CFG.MATRIX_ROWS;i++) h += '<div></div>'.repeat(v.cols.length+1);
   const tmpl = `grid-template-columns:330px repeat(${v.cols.length},1fr);grid-template-rows:34px repeat(${CFG.MATRIX_ROWS},1fr)`;
-  return `<div class="vhead"><h2>Lịch gặp buổi ${v.sk==='am'?'sáng':'chiều'}</h2><span class="sub">${v.total} bên mua · ${v.nm} cuộc gặp</span>${pg}</div><div class="mx" style="${tmpl}">${h}</div>`;
+  return `<div class="vhead"><h2>Lịch gặp buổi ${v.sk==='am'?'sáng':'chiều'}</h2><span class="sub">${v.total} Buyer · ${v.nm} cuộc gặp</span>${pg}</div><div class="mx" style="${tmpl}">${h}</div>`;
 }
 function renderStatic(){
   const now = vnNow(); const isEventDay = now.date === STATE.eventDate, isBefore = now.date < STATE.eventDate;
@@ -423,7 +423,7 @@ function renderStatic(){
   const lv = LIVE && STATE.live;
   $('foot').innerHTML = `<span class="stat"><b>${S.meet.length}</b>cuộc gặp</span>${lv ? `<span class="stat o"><b>${cnt('live')}</b>đang diễn ra</span>
     <span class="stat g"><b>${cnt('done')}</b>đã hoàn thành</span><span class="stat p"><b>${cnt('extra')}</b>đăng ký bổ sung</span>` : ''}
-    <span class="stat"><b>${S.buyers.length}</b>bên mua</span><span class="stat"><b>${new Set(S.meet.map(m => m.supplierName)).size}</b>nhà cung ứng</span>
+    <span class="stat"><b>${S.buyers.length}</b>Buyer</span><span class="stat"><b>${new Set(S.meet.map(m => m.supplierName)).size}</b>Supplier</span>
     <span class="legend">${lv ? `<span class="lg"><i style="background:#dceafe;border:2px solid var(--navy2)"></i>Đã xếp lịch</span>
     <span class="lg"><i style="background:var(--orange)"></i>Đang diễn ra</span><span class="lg"><i style="background:#e4dfec;border:2px solid #7030a0"></i>Đăng ký bổ sung</span>` : ''}<span class="dots" id="dots"></span></span>`;
   const old = STATE.views[STATE.vi]; STATE.views = buildViews(S, F);
