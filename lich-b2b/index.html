@@ -189,6 +189,8 @@ body{font-family:"Be Vietnam Pro",system-ui,"Segoe UI",Arial,sans-serif;color:va
 .card{padding-left:88px}.card.wide{padding-left:112px}
 .mx .bn em{white-space:nowrap;padding:0 6px}
 .fchip span{white-space:nowrap}
+.mx .c.away span{-webkit-line-clamp:3;line-clamp:3;line-height:1.05}
+.mx .c span{-webkit-line-clamp:3;line-clamp:3;line-height:1.05}
 </style>
 </head>
 <body>
@@ -242,6 +244,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const toMin = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
 const toHM = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const pad2 = n => String(n).padStart(2,'0');
+function cellName(n){ const t = shortName(n).replace(/\s*(\((việt nam|vietnam|vn)\)|việt nam|vietnam|indochina)\s*$/i,'').trim(); return t.length >= 3 ? t : shortName(n); }
 function shortName(n){
   n = String(n||'').replace(/\s+/g,' ').trim();
   const s = n.replace(/^(chi nhánh\s+)?(tổng công ty|công ty|cty)\s+((tnhh|cổ phần|cp|mtv|trách nhiệm hữu hạn|một thành viên)\s*)+/i,'')
@@ -401,9 +404,9 @@ function renderView(v, S, F){
     const nm = v.cols.filter(s => S.cells[b.id+'|'+s] || S.away(b.id,s)).length;
     h += `<div class="bn"><em>${badgeT(b.no)}</em><span>${esc(shortName(b.name))}</span><small>${nm}</small></div>`;
     v.cols.forEach(s => { const m = S.cells[b.id+'|'+s], cc = s===curS ? 'curcol' : '';
-      if(m) h += `<div class="c k-${m.kind} ${cc}"><span>${esc(m.ss || shortName(m.supplierName))}</span></div>`;
+      if(m) h += `<div class="c k-${m.kind} ${cc}"><span>${esc(m.ss || cellName(m.supplierName))}</span></div>`;
       else if(!b.av.includes(s)) h += `<div class="c na ${cc}"><span>—</span></div>`;
-      else if(S.away(b.id,s)){ const aw = S.away(b.id,s), hb = S.byId[aw.buyerId]; h += `<div class="c k-${aw.kind} ${cc}"><span>${esc(shortName(hb.name))}</span></div>`; }
+      else if(S.away(b.id,s)){ const aw = S.away(b.id,s), hb = S.byId[aw.buyerId]; h += `<div class="c k-${aw.kind} ${cc}"><span>${esc(cellName(hb.name))}</span></div>`; }
       else h += `<div class="c free ${cc}"></div>`; });
   });
   for(let i=v.rows.length;i<CFG.MATRIX_ROWS;i++) h += '<div></div>'.repeat(v.cols.length+1);
@@ -430,12 +433,35 @@ function renderStatic(){
   if(old){ const k = STATE.views.findIndex(v => v.type===old.type && v.slot===old.slot && v.page===old.page); STATE.vi = k>=0 ? k : Math.min(STATE.vi, STATE.views.length-1); }
   showView(false);
 }
+/* thu nhỏ chữ để tên doanh nghiệp không bị cắt */
+function fitView(root){
+  if(!root) return;
+  const over = el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+  const fs = el => parseFloat(getComputedStyle(el).fontSize);
+  const shrink = (el, min) => { if(!el) return; let f = fs(el), n = 0; while(over(el) && f > min && n++ < 40){ f -= 1; el.style.fontSize = f + 'px'; } };
+  root.querySelectorAll('.card').forEach(card => {
+    const b = card.querySelector('.b'), s = card.querySelector('.s');
+    [b, s].forEach(e => { if(e){ e.style.webkitLineClamp = '2'; e.style.lineClamp = '2'; } });
+    shrink(b, 15); shrink(s, 14);
+    let n = 0;
+    while(card.scrollHeight > card.clientHeight + 1 && n++ < 30){
+      const fb = fs(b), fsu = s ? fs(s) : 0;
+      if(fb <= 15 && fsu <= 14) break;
+      if(fb > 15) b.style.fontSize = (fb - 1) + 'px';
+      if(s && fsu > 14) s.style.fontSize = (fsu - 1) + 'px';
+    }
+  });
+  root.querySelectorAll('.mx .bn span, .mx .c span').forEach(e => shrink(e, 11));
+  root.querySelectorAll('.fchip').forEach(e => shrink(e, 12));
+}
 function showView(fade){
   const v = STATE.views[STATE.vi]; if(!v) return; const c = $('content');
   c.innerHTML = `<div class="view">${renderView(v, STATE.S, STATE.F)}</div>`;
+  fitView(c);
   if(fade) requestAnimationFrame(() => c.firstChild.classList.add('on')); else c.firstChild.classList.add('on');
   const d = $('dots'); if(d) d.innerHTML = STATE.views.map((_,i) => `<i class="${i===STATE.vi?'on':''}"></i>`).join('');
 }
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const c = $('content'); if(c && STATE.views.length) showView(false); });
 function nextView(d=1){ if(!STATE.views.length) return; STATE.vi = (STATE.vi + d + STATE.views.length) % STATE.views.length; STATE.viewTimer = 0; showView(true); }
 function tick(){
   if(STATE.pick && Date.now()-STATE.pickAt > PICK_SEC*1000){ STATE.pick = null; STATE.views = []; STATE.vi = 0; renderStatic(); }
