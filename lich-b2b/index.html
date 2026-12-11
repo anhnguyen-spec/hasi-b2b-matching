@@ -182,6 +182,13 @@ body{font-family:"Be Vietnam Pro",system-ui,"Segoe UI",Arial,sans-serif;color:va
 #wata .wt b{font-size:15px;font-weight:800;color:#0d2f7a;letter-spacing:.04em}
 #wata .wt i{font-style:normal;font-size:10px;font-weight:600;color:#5d6f93;margin-top:2px}
 #wata .wq{width:60px;height:60px;display:block;background:#fff;padding:3px;box-sizing:content-box}
+
+/* nhãn "Bàn" trên thẻ số bàn */
+.card .no{flex-direction:column;line-height:1;gap:2px;height:52px;min-width:56px}
+.card .no i{font-style:normal;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;opacity:.9}
+.card{padding-left:88px}.card.wide{padding-left:112px}
+.mx .bn em{white-space:nowrap;padding:0 6px}
+.fchip span{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -343,6 +350,9 @@ function focusInfo(S, nowSec, isEventDay, isBefore){
 const KL = {live:'● Đang diễn ra', done:'✓ Đã hoàn thành', extra:'Đăng ký bổ sung'};
 const PICK_SEC = 120;
 const badge = no => /^\d+$/.test(no) ? pad2(no) : no;
+const tlab = no => String(no)==='VIP' ? 'Khu' : 'Bàn';
+const badgeH = no => `<i>${tlab(no)}</i>${esc(badge(no))}`;
+const badgeT = no => `${tlab(no)} ${esc(badge(no))}`;
 function buildViews(S, F){
   const v = [];
   const meetsAt = s => S.meet.filter(m => m.slot===s).sort((a,b) => S.byId[a.buyerId].ord - S.byId[b.buyerId].ord);
@@ -375,21 +385,21 @@ function renderView(v, S, F){
   if(v.type==='msg') return `<div class="bigmsg"><div class="h">${esc(v.h)}</div><div class="p">${esc(v.p)}</div></div>`;
   if(v.type==='cards'){
     const cards = v.items.map(m => { const b = S.byId[m.buyerId];
-      return `<div class="card k-${m.kind} ${String(b.no).length>3?'wide':''}"><div class="no">${esc(badge(b.no))}</div><div class="b">${esc(shortName(b.name))}</div>
+      return `<div class="card k-${m.kind} ${String(b.no).length>3?'wide':''}"><div class="no">${badgeH(b.no)}</div><div class="b">${esc(shortName(b.name))}</div>
         <div class="s"><b>⇄</b>${esc(shortName(m.supplierName))}</div>${KL[m.kind]?`<div class="m">${KL[m.kind]}</div>`:''}</div>`; });
     const n = cards.length, nc = Math.min(3, n), nr = Math.ceil(n/3);
     const gs = `grid-template-columns:repeat(${nc},${n<3?'560px':'minmax(0,1fr)'});grid-template-rows:repeat(${nr},${n<=6?'130px':'minmax(0,1fr)'})`;
     return `<div class="vhead"><h2>${esc(v.title)}: ${v.slot} – ${toHM(toMin(v.slot)+15)}</h2><span class="sub">${v.total} cuộc gặp · Số trên thẻ là số bàn</span>${pg}</div><div class="grid ${n<=6?'few':''}" style="${gs}">${cards.join('')}</div>`;
   }
   if(v.type==='free'){
-    const chips = v.items.map(b => `<div class="fchip"><span>${esc(badge(b.no))}</span>${esc(shortName(b.name))}</div>`).join('');
+    const chips = v.items.map(b => `<div class="fchip"><span>${badgeT(b.no)}</span>${esc(shortName(b.name))}</div>`).join('');
     return `<div class="vhead"><h2 class="g">Bên mua còn nhận lịch gặp: ${v.slot} – ${toHM(toMin(v.slot)+15)}</h2><span class="sub">${v.total} bên mua còn trống lịch · Nhà cung ứng vui lòng liên hệ Ban Tổ chức để đăng ký</span>${pg}</div><div class="fgrid">${chips}</div>`;
   }
   const curS = STATE.pick || (F.state==='now' ? F.slot.s : null);
   let h = `<div class="hd first">Bên mua</div>` + v.cols.map(s => `<div class="hd ${s===curS?'cur':''} ${PLAN.noon.includes(s)?'noon':''}">${s}</div>`).join('');
   v.rows.forEach(b => {
     const nm = v.cols.filter(s => S.cells[b.id+'|'+s] || S.away(b.id,s)).length;
-    h += `<div class="bn"><em>${esc(badge(b.no))}</em><span>${esc(shortName(b.name))}</span><small>${nm}</small></div>`;
+    h += `<div class="bn"><em>${badgeT(b.no)}</em><span>${esc(shortName(b.name))}</span><small>${nm}</small></div>`;
     v.cols.forEach(s => { const m = S.cells[b.id+'|'+s], cc = s===curS ? 'curcol' : '';
       if(m) h += `<div class="c k-${m.kind} ${cc}"><span>${esc(m.ss || shortName(m.supplierName))}</span></div>`;
       else if(!b.av.includes(s)) h += `<div class="c na ${cc}"><span>—</span></div>`;
